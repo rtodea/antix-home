@@ -212,8 +212,21 @@ bindsym $mod+Shift+0 move container to workspace number $ws10
 bindsym $mod+Shift+c reload
 # restart i3 inplace (preserves your layout/session, can be used to upgrade i3)
 bindsym $mod+Shift+r restart
-# exit i3 (logs you out of your X session)
-bindsym $mod+Shift+e exec "i3-nagbar -t warning -m 'You pressed the exit shortcut. Do you really want to exit i3? This will end your X session.' -B 'Yes, exit i3' 'i3-msg exit'"
+# power menu: lock, exit i3, reboot, shut down ($mod+Shift+e, then one key).
+# poweroff/reboot need no password: antiX's /etc/sudoers.d/antixers grants
+# them NOPASSWD to the users group, by full path (/sbin/...).
+set $power (l)ock  (e)xit i3  (r)eboot  (s)hutdown
+mode "$power" {
+        bindsym l exec --no-startup-id i3lock, mode "default"
+        bindsym e exec --no-startup-id i3-msg exit, mode "default"
+        bindsym r exec --no-startup-id sudo /sbin/reboot, mode "default"
+        bindsym s exec --no-startup-id sudo /sbin/poweroff, mode "default"
+
+        bindsym Return mode "default"
+        bindsym Escape mode "default"
+        bindsym $mod+Shift+e mode "default"
+}
+bindsym $mod+Shift+e mode "$power"
 
 # resize window (you can also use the mouse for that)
 mode "resize" {
