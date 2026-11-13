@@ -82,3 +82,29 @@ panel, so glyphs carry half the detail the display can show. Native rendering
 would need `--scale 1x1` plus `Xft.dpi: 192`, `GDK_SCALE=2` and a larger i3 bar
 font. Deliberately not done — the scaled setup is simpler and apps that ignore
 Xft DPI stay usable.
+
+## Trying themes and fonts per window
+
+`theme` and `font` (both `bin/rxstyle`) switch the colour scheme or font of the
+current roxterm window only, without saving anything. Ctrl+Alt+T / Ctrl+Alt+F
+cycle at the bash prompt. The header of `bin/rxstyle` explains the D-Bus
+signals behind it. To make a choice permanent, set `colour_scheme=` in
+`~/.config/roxterm.sourceforge.net/Global` or `font=` in `Profiles/Default`.
+
+### Extra monospace fonts (not in git)
+
+Installed 2026-11-13 from Nerd Fonts v3.5.1, Mono variants only, into
+`~/.local/share/fonts/<Name>/`: IosevkaTerm, ZedMono (Iosevka-based), Inconsolata,
+Agave, VictorMono, FantasqueSansMono (family "FantasqueSansM") and Terminus
+(family "Terminess"). The narrow ones are Iosevka, ZedMono, Agave and Inconsolata.
+Debian's `fonts-iosevka` is 1.14 from 2018, which is why these came from GitHub.
+To reinstall:
+```bash
+tag=v3.5.1
+for f in IosevkaTerm ZedMono Inconsolata Agave VictorMono FantasqueSansMono Terminus; do
+  mkdir -p ~/.local/share/fonts/$f
+  curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/download/$tag/$f.tar.xz" |
+    tar xJ -C ~/.local/share/fonts/$f --wildcards '*NerdFontMono-*'
+done
+fc-cache -f ~/.local/share/fonts
+```

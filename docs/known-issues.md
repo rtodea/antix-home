@@ -163,3 +163,14 @@ Docker starts at boot (`/etc/rc*.d/S01docker`). The main persistent container he
 [zeam-mirror-postgres.md](zeam-mirror-postgres.md) for what it is, the 2026-07-24 reboot gotcha
 (tailnet-IP port bind raced boot order — now bound to `0.0.0.0`), and **how to stop it from
 booting** (`bin/zeam-mirror disable`).
+
+## Touchpad: natural (reversed) scrolling
+
+Set in `/etc/X11/xorg.conf.d/30-touchpad-libinput.conf` with
+`Option "NaturalScrolling" "true"` (original kept as `.bak`). It belongs in an
+xorg InputClass, not in an `xinput set-prop` at login: reloading `elan_i2c` (the
+fix for the touchpad going silent) recreates the device with new ids, which
+would drop a runtime setting. The Elan touchpad is driven by libinput. The 2010
+`synaptics.conf` next to it has no effect.
+To apply without restarting X:
+`xinput set-prop "Elan Touchpad" "libinput Natural Scrolling Enabled" 1`.
