@@ -1,0 +1,147 @@
+#!/bin/bash
+# rxstyle — try roxterm colour schemes and fonts in the current window only.
+#
+# Called through the symlinks ~/bin/theme and ~/bin/font:
+#   theme            fzf picker, live preview while moving, Enter keeps, Esc reverts
+#   theme next|prev  cycle (bound to Ctrl+Alt+T in ~/.bashrc)
+#   theme NAME       switch to a scheme from ~/.config/roxterm.sourceforge.net/Colours
+#   theme reset      back to the configured default
+#   theme list       print the choices
+# font takes the same arguments (Ctrl+Alt+F cycles), over the installed
+# monospace fonts.
+#
+# Nothing is saved. Closing the window forgets the choice, and new windows
+# start from the normal config.
+#
+# How: roxterm listens for D-Bus *signals* (not method calls) on path
+# /net/sf/roxterm/Options, interface net.sf.roxterm.Options. Every shell in
+# roxterm gets $ROXTERM_ID, the address of its terminal object as a string.
+#   SetColourScheme(id, name)  recolours that one terminal
+#   SetProfile(id, name)       moves that one terminal to another profile
+#   StringOption("Profiles/X", "font", "Family 22")
+#                              changes profile X in memory only, live, for
+#                              every terminal currently on that profile
+# There is no per-terminal font signal. So font moves this window to the
+# throwaway "Explore" profile (a copy of Default) and changes Explore's font.
+# Caveat: two windows exploring fonts at the same time share that font.
+#
+# Inside tmux, $ROXTERM_ID is the one tmux started with, which is wrong after
+# reattaching from a different window. Use this in a plain roxterm window.
+set -u
+
+CONF=$HOME/.config/roxterm.sourceforge.net
+kind=$(basename "$0")
+case $kind in theme|font) ;; *) echo "call as 'theme' or 'font'" >&2; exit 2 ;; esac
+
+if [ -z "${ROXTERM_ID:-}" ]; then
+    echo "$kind: not inside a roxterm window (no \$ROXTERM_ID)" >&2
+    exit 1
+fi
+
+state_dir=/tmp/$(id -u)-rxstyle
+mkdir -p -m 700 "$state_dir"
+state=$state_dir/$ROXTERM_ID
+
+sig() {
+    dbus-send --session --type=signal /net/sf/roxterm/Options \
+        "net.sf.roxterm.Options.$1" "${@:2}"
+}
+
+default_theme() {
+    local t
+    t=$(sed -n 's/^colour_scheme=//p' "$CONF/Profiles/Default")
+    [ -n "$t" ] || t=$(sed -n 's/^colour_scheme=//p' "$CONF/Global")
+    echo "${t:-Tokyo Night}"
+}
+default_font_desc() { sed -n 's/^font=//p' "$CONF/Profiles/Default"; }
+font_size() { default_font_desc | awk '{print $NF}'; }
+
+get() { [ -f "$state" ] && sed -n "s/^$1=//p" "$state"; }
+put() {
+    local other=theme; [ "$1" = theme ] && other=font
+    local keep; keep=$(get "$other")
+    { echo "$1=$2"; [ -n "$keep" ] && echo "$other=$keep"; } > "$state"
+}
+
+current() {
+    local v; v=$(get "$kind")
+    if [ -n "$v" ]; then echo "$v"
+    elif [ "$kind" = theme ]; then default_theme
+    else echo default
+    fi
+}
+
+list() {
+    if [ "$kind" = theme ]; then
+        ls -1 "$CONF/Colours"
+    else
+        echo default
+        fc-list :spacing=100 family | cut -d, -f1 | sort -u |
+            grep -v -x -e 'Noto Color Emoji' -e 'Noto Sans SignWriting' \
+                -e 'FiraCode Nerd Font' -e 'JetBrainsMono Nerd Font'
+    fi
+}
+
+apply_theme() { sig SetColourScheme string:"$ROXTERM_ID" string:"$1"; }
+
+apply_font() {
+    local theme; theme=$(get theme); theme=${theme:-$(default_theme)}
+    if [ "$1" = default ]; then
+        sig SetProfile string:"$ROXTERM_ID" string:Default
+    else
+        # Keep Explore a copy of Default apart from the font. roxterm reads a
+        # profile file once per process, so this only matters for new runs.
+        [ "$CONF/Profiles/Default" -nt "$CONF/Profiles/Explore" ] &&
+            cp "$CONF/Profiles/Default" "$CONF/Profiles/Explore"
+        sig SetProfile string:"$ROXTERM_ID" string:Explore
+        sig StringOption string:Profiles/Explore string:font string:"$1 $(font_size)"
+    fi
+    # A profile switch brings the profile's colours back, so re-apply ours.
+    apply_theme "$theme"
+}
+
+apply() { if [ "$kind" = theme ]; then apply_theme "$1"; else apply_font "$1"; fi; }
+choose() { apply "$1"; put "$kind" "$1"; }
+
+cycle() {
+    local cur all n i
+    cur=$(current)
+    mapfile -t all < <(list)
+    n=${#all[@]}
+    for ((i = 0; i < n; i++)); do [ "${all[i]}" = "$cur" ] && break; done
+    [ "$i" -ge "$n" ] && i=-1
+    i=$(( (i + $1 + n) % n ))
+    choose "${all[i]}"
+    echo "$kind: ${all[i]}"
+}
+
+case ${1:-pick} in
+    pick)
+        orig=$(current)
+        if pick=$(list | fzf --height 50% --reverse --prompt "$kind> " \
+                --header "Enter keeps · Esc reverts (current: $orig)" \
+                --bind "focus:execute-silent('$0' --preview {})"); then
+            choose "$pick"; echo "$kind: $pick"
+        else
+            apply "$orig"
+        fi
+        ;;
+    --preview) apply "$2" ;;
+    next) cycle 1 ;;
+    prev) cycle -1 ;;
+    list) list ;;
+    reset)
+        # Forget only this kind; the other choice stays.
+        other=theme; [ "$kind" = theme ] && other=font
+        keep=$(get "$other")
+        if [ -n "$keep" ]; then echo "$other=$keep" > "$state"; else rm -f "$state"; fi
+        if [ "$kind" = theme ]; then apply_theme "$(default_theme)"; else apply_font default; fi
+        echo "$kind: default"
+        ;;
+    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *)
+        if list | grep -q -x -F -- "$1"; then choose "$1"
+        else echo "$kind: unknown '$1' (try: $kind list)" >&2; exit 1
+        fi
+        ;;
+esac

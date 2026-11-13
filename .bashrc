@@ -155,3 +155,18 @@ eval "$(starship init bash)"
 
 # Added by Antigravity CLI installer
 export PATH="/home/robert/.local/bin:$PATH"
+
+# ~/bin is otherwise only added by ~/.profile, which login shells read.
+# Terminal windows (roxterm) start non-login shells, so add it here too.
+case ":$PATH:" in
+    *":$HOME/bin:"*) ;;
+    *) PATH="$HOME/bin:$PATH" ;;
+esac
+
+# roxterm: try colour schemes and fonts in this window only (see ~/bin/rxstyle).
+# Ctrl+Alt+T / Ctrl+Alt+F cycle; `theme` / `font` open a picker. Not Alt+T /
+# Alt+F: those are readline's transpose-words and forward-word.
+if [ -n "${ROXTERM_ID:-}" ] && [[ $- == *i* ]]; then
+    bind -x '"\e\C-t": theme next'
+    bind -x '"\e\C-f": font next'
+fi

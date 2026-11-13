@@ -1,0 +1,22 @@
+[roxterm colour scheme]
+foreground=#f2f4f8
+background=#161616
+palette_size=16
+0=#262626
+1=#ee5396
+2=#42be65
+3=#ffe97b
+4=#33b1ff
+5=#ff7eb6
+6=#3ddbd9
+7=#dde1e6
+8=#393939
+9=#ee5396
+10=#42be65
+11=#ffe97b
+12=#33b1ff
+13=#ff7eb6
+14=#3ddbd9
+15=#ffffff
+cursor=#f2f4f8
+cursorfg=#161616
