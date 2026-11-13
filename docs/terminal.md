@@ -108,3 +108,14 @@ for f in IosevkaTerm ZedMono Inconsolata Agave VictorMono FantasqueSansMono Term
 done
 fc-cache -f ~/.local/share/fonts
 ```
+
+### After installing fonts, close every roxterm window
+
+All roxterm windows share one process (new windows open inside it), and that
+process only reads the font list at startup. A font installed later is
+invisible to it. Pango then substitutes a fallback face for every glyph, one
+per cell, and the text comes out evenly gapped, like "H e l l o". Every new font
+looks the same in that state, which is the giveaway. Closing one window is not
+enough: close them all, then open a new one. Running `roxterm --separate` also
+works, since it starts a new process. i3bar has the same trap (see the bar
+font comment in `~/.config/i3/config`).
