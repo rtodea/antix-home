@@ -1,0 +1,23 @@
+#!/bin/sh
+# power-menu — lock / exit i3 / reboot / shut down, picked in dmenu.
+#
+# Bound to $mod+Shift+e in ~/.config/i3/config. This replaced an i3 binding
+# mode, which was a trap on this setup: the bar is "mode invisible", so the
+# mode indicator never showed, and the mode silently swallowed every other key.
+# dmenu is always visible, takes the keyboard only while it is open, and Esc
+# cancels.
+#
+# reboot/poweroff need no password: antiX's /etc/sudoers.d/antixers grants
+# /sbin/reboot and /sbin/poweroff NOPASSWD to the users group (by full path).
+set -u
+
+choice=$(printf 'lock\nexit i3\nreboot\nshutdown\n' |
+    dmenu -i -p 'power:' -fn 'FiraCode Nerd Font Mono-11' \
+        -nb '#1a1b26' -nf '#c0caf5' -sb '#f7768e' -sf '#1a1b26') || exit 0
+
+case "$choice" in
+    lock)     exec i3lock ;;
+    'exit i3') exec i3-msg exit ;;
+    reboot)   exec sudo /sbin/reboot ;;
+    shutdown) exec sudo /sbin/poweroff ;;
+esac
