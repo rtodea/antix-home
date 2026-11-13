@@ -88,8 +88,10 @@ Xft DPI stay usable.
 `theme` and `font` (both `bin/rxstyle`) switch the colour scheme or font of the
 current roxterm window only, without saving anything. Ctrl+Alt+T / Ctrl+Alt+F
 cycle at the bash prompt. The header of `bin/rxstyle` explains the D-Bus
-signals behind it. To make a choice permanent, set `colour_scheme=` in
-`~/.config/roxterm.sourceforge.net/Global` or `font=` in `Profiles/Default`.
+signals behind it. `theme save` / `font save` makes the current window's
+choice the default (or `theme save NAME`). It writes `colour_scheme=` / `font=`
+into `~/.config/roxterm.sourceforge.net/Profiles/Default` and applies it to the
+running roxterm, so no restart is needed. Commit that file to keep it.
 
 ### Extra monospace fonts (not in git)
 

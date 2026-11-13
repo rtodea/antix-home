@@ -7,11 +7,18 @@
 #   theme NAME       switch to a scheme from ~/.config/roxterm.sourceforge.net/Colours
 #   theme reset      back to the configured default
 #   theme list       print the choices
+#   theme save [NAME] make NAME (or this window's current one) the default
 # font takes the same arguments (Ctrl+Alt+F cycles), over the installed
 # monospace fonts.
 #
-# Nothing is saved. Closing the window forgets the choice, and new windows
-# start from the normal config.
+# Only `save` writes anything. Otherwise closing the window forgets the
+# choice, and new windows start from the normal config.
+#
+# save writes colour_scheme= or font= into Profiles/Default (the profile's
+# colour_scheme wins over the one in Global), then sends the same value to the
+# running roxterm as a StringOption, so it applies now: open Default-profile
+# windows change, except ones whose theme was picked here, and new windows get
+# it without a roxterm restart.
 #
 # How: roxterm listens for D-Bus *signals* (not method calls) on path
 # /net/sf/roxterm/Options, interface net.sf.roxterm.Options. Every shell in
@@ -127,6 +134,26 @@ case ${1:-pick} in
         fi
         ;;
     --preview) apply "$2" ;;
+    save)
+        name=${2:-$(current)}
+        if ! list | grep -q -x -F -- "$name" || [ "$name" = default ]; then
+            echo "$kind: nothing to save ('$name')" >&2; exit 1
+        fi
+        if [ "$kind" = theme ]; then key=colour_scheme; val=$name
+        else key=font; val="$name $(font_size)"
+        fi
+        f=$CONF/Profiles/Default
+        awk -v k="$key" -v v="$val" '
+            $0 ~ "^" k "=" { print k "=" v; done = 1; next } { print }
+            END { if (!done) print k "=" v }' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+        sig StringOption string:Profiles/Default string:"$key" string:"$val"
+        # This window now matches the default, so stop tracking an override.
+        other=theme; [ "$kind" = theme ] && other=font
+        keep=$(get "$other")
+        if [ -n "$keep" ]; then echo "$other=$keep" > "$state"; else rm -f "$state"; fi
+        [ "$kind" = font ] && apply_font default
+        echo "$kind: saved '$val' as the default (Profiles/Default)"
+        ;;
     next) cycle 1 ;;
     prev) cycle -1 ;;
     list) list ;;
@@ -138,7 +165,7 @@ case ${1:-pick} in
         if [ "$kind" = theme ]; then apply_theme "$(default_theme)"; else apply_font default; fi
         echo "$kind: default"
         ;;
-    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)
         if list | grep -q -x -F -- "$1"; then choose "$1"
         else echo "$kind: unknown '$1' (try: $kind list)" >&2; exit 1
