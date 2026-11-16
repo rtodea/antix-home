@@ -15,6 +15,7 @@ general {
         color_bad      = "#f7768e"
 }
 
+order += "read_file kbd"
 order += "wireless _first_"
 order += "disk /"
 order += "memory"
@@ -25,6 +26,13 @@ order += "tztime local"
 # the interface state straight from the kernel, so they work regardless.
 # No battery module: /sys/class/power_supply on this box has only AC and the
 # USB-C source PSUs, no BAT* device, so "battery all" rendered an empty block.
+# keyboard layout, written by ~/bin/kbd-layout ($mod+space)
+read_file kbd {
+        path = "~/.cache/kbd-layout"
+        format = " %content"
+        format_bad = ""
+}
+
 wireless _first_ {
         format_up   = " %essid %quality"
         format_down = " down"

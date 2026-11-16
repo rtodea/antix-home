@@ -1,0 +1,35 @@
+#!/bin/sh
+# kbd-layout — switch the keyboard between English (us) and Romanian.
+#
+#   kbd-layout          toggle us <-> ro
+#   kbd-layout us|ro    set that layout
+#
+# Bound to $mod+space in ~/.config/i3/config, and run once at i3 start so the
+# state file always exists. Romanian is ro(std), SR 13392:2004: ă î â ș ț sit
+# on the [ ] \ ; ' keys (where { } | : " are on us), and ș/ț are the correct
+# comma-below letters, not the legacy cedilla ones.
+#
+# The current layout is written to ~/.cache/kbd-layout, which i3status shows
+# via read_file. setxkbmap replaces the options, so the useful ones from
+# /etc/default/keyboard are passed again here.
+set -u
+
+state="${XDG_CACHE_HOME:-$HOME/.cache}/kbd-layout"
+opts='-option -option terminate:ctrl_alt_bksp'
+
+want="${1:-}"
+if [ -z "$want" ]; then
+    case "$(setxkbmap -query | awk '/^layout:/ {print $2}')" in
+        ro) want=us ;;
+        *)  want=ro ;;
+    esac
+fi
+
+case "$want" in
+    us) setxkbmap -layout us $opts            && label=EN ;;
+    ro) setxkbmap -layout ro -variant std $opts && label=RO ;;
+    *)  echo "usage: kbd-layout [us|ro]" >&2; exit 2 ;;
+esac
+
+mkdir -p "${state%/*}"
+printf '%s\n' "$label" > "$state"

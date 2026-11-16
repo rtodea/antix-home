@@ -148,8 +148,10 @@ bindsym $mod+e layout toggle split
 # toggle tiling / floating
 bindsym $mod+Shift+space floating toggle
 
-# change focus between tiling / floating windows
-bindsym $mod+space focus mode_toggle
+# switch keyboard layout English <-> Romanian (shown as EN/RO in the bar).
+# This used to be "focus mode_toggle" (focus tiled <-> floating windows).
+bindsym $mod+space exec --no-startup-id $HOME/bin/kbd-layout
+exec --no-startup-id $HOME/bin/kbd-layout us
 
 # focus the parent container
 bindsym $mod+a focus parent
