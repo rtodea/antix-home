@@ -1,5 +1,5 @@
 #!/bin/sh
-# power-menu — lock / exit i3 / reboot / shut down, picked in dmenu.
+# power-menu — lock / exit i3 / hibernate / reboot / shut down, picked in dmenu.
 #
 # Bound to $mod+Shift+e in ~/.config/i3/config. This replaced an i3 binding
 # mode, which was a trap on this setup: the bar is "mode invisible", so the
@@ -7,17 +7,24 @@
 # dmenu is always visible, takes the keyboard only while it is open, and Esc
 # cancels.
 #
-# reboot/poweroff need no password: antiX's /etc/sudoers.d/antixers grants
-# /sbin/reboot and /sbin/poweroff NOPASSWD to the users group (by full path).
+# reboot/poweroff/hibernate need no password: antiX's /etc/sudoers.d/antixers
+# grants /sbin/reboot, /sbin/poweroff and /usr/sbin/pm-hibernate NOPASSWD to
+# the users group (by full path).
+#
+# Hibernate writes RAM to /swapfile (64G; resume= and resume_offset= are on the
+# kernel command line and in initramfs). It failed twice on 2026-02-11
+# ("echo: I/O error", woke straight back up) but has worked since 2026-11-13.
+# If it returns immediately, check /var/log/pm-suspend.log.
 set -u
 
-choice=$(printf 'lock\nexit i3\nreboot\nshutdown\n' |
+choice=$(printf 'lock\nexit i3\nhibernate\nreboot\nshutdown\n' |
     dmenu -i -p 'power:' -fn 'FiraCode Nerd Font Mono-11' \
         -nb '#1a1b26' -nf '#c0caf5' -sb '#f7768e' -sf '#1a1b26') || exit 0
 
 case "$choice" in
     lock)     exec i3lock ;;
     'exit i3') exec i3-msg exit ;;
+    hibernate) exec sudo /usr/sbin/pm-hibernate ;;
     reboot)   exec sudo /sbin/reboot ;;
     shutdown) exec sudo /sbin/poweroff ;;
 esac
