@@ -64,6 +64,7 @@
 !/.config/autostart/
 !/.config/gtk-3.0/
 !/.config/roxterm.sourceforge.net/
+!/.config/wezterm/
 
 # --- Scripts and documentation ----------------------------------------------
 !/bin/

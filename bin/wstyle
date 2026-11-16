@@ -1,0 +1,95 @@
+#!/bin/bash
+# wstyle — try WezTerm colour schemes and fonts in the current window only.
+#
+# Called through the symlinks ~/bin/wtheme and ~/bin/wfont, mirroring
+# roxterm's `theme` / `font` (bin/rxstyle):
+#   wtheme             fzf picker, live preview while moving, Enter keeps, Esc reverts
+#   wtheme next|prev   cycle (inside WezTerm, Ctrl+Alt+T does the same)
+#   wtheme NAME        switch to a scheme listed in ~/.config/wezterm/themes.txt
+#   wtheme reset       back to the configured default
+#   wtheme list        print the choices
+#   wtheme save [NAME] make NAME (or this window's current one) the default
+# wfont takes the same arguments, over ~/.config/wezterm/fonts.txt.
+#
+# How: WezTerm has no external control for a window's look, but a program can
+# set a "user variable" on its pane with an escape sequence (OSC 1337
+# SetUserVar). ~/.config/wezterm/wezterm.lua handles the user-var-changed
+# event and applies the change with window:set_config_overrides, which lasts
+# until the window closes. Only `save` writes anything: it edits the
+# color_scheme / font line in wezterm.lua, which WezTerm reloads by itself.
+#
+# Inside tmux the sequence is wrapped for passthrough, which needs
+# `set -g allow-passthrough on` in tmux.
+set -u
+
+CONF=$HOME/.config/wezterm
+kind=$(basename "$0")
+case $kind in wtheme) kind=theme ;; wfont) kind=font ;; *) echo "call as 'wtheme' or 'wfont'" >&2; exit 2 ;; esac
+me=w$kind
+
+case ${1:-} in -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+
+if [ "${TERM_PROGRAM:-}" != WezTerm ] && [ -z "${WEZTERM_PANE:-}" ]; then
+    echo "$me: not inside a WezTerm window" >&2
+    exit 1
+fi
+
+list() { grep -v '^\s*$' "$CONF/${kind}s.txt"; }
+
+# Pane state for `save` with no name: the last thing chosen from the shell.
+state_dir=/tmp/$(id -u)-wstyle
+mkdir -p -m 700 "$state_dir"
+state=$state_dir/${WEZTERM_PANE:-0}.$kind
+
+send() {   # verb [arg]
+    local val seq
+    val=$(printf '%s\t%s\t%s\t%s' "$kind" "$1" "${2:-}" "$(date +%s%N)" | base64 -w0)
+    seq=$(printf '\033]1337;SetUserVar=wstyle=%s\007' "$val")
+    if [ -n "${TMUX:-}" ]; then
+        seq=$(printf '\033Ptmux;%s\033\\' "${seq//$'\033'/$'\033\033'}")
+    fi
+    printf '%s' "$seq" > /dev/tty
+}
+
+choose() { send set "$1"; echo "$1" > "$state"; }
+
+save() {
+    local name=$1 f=$CONF/wezterm.lua
+    if [ "$kind" = theme ]; then
+        sed -i "s|^config\.color_scheme = .*|config.color_scheme = '$name'|" "$f"
+    else
+        sed -i "s|^config\.font = .*|config.font = wezterm.font('$name')|" "$f"
+    fi
+    grep -n -E "^config\.(color_scheme|font) =" "$f" | sed 's/^/  /'
+    echo "$me: saved '$name' as the default (wezterm.lua reloads itself)"
+}
+
+case ${1:-pick} in
+    pick)
+        send begin
+        if pick=$(list | fzf --height 50% --reverse --prompt "$me> " \
+                --header "Enter keeps · Esc reverts" \
+                --bind "focus:execute-silent('$0' --preview {})"); then
+            choose "$pick"; echo "$me: $pick"
+        else
+            send cancel
+        fi
+        ;;
+    --preview) send set "$2" ;;
+    next|prev) send "$1"; rm -f "$state" ;;
+    list) list ;;
+    reset) send reset; rm -f "$state"; echo "$me: default" ;;
+    save)
+        name=${2:-$(cat "$state" 2>/dev/null)}
+        if [ -z "$name" ]; then
+            echo "$me: nothing chosen in this window yet; use '$me save NAME'" >&2; exit 1
+        fi
+        list | grep -q -x -F -- "$name" || { echo "$me: unknown '$name' (try: $me list)" >&2; exit 1; }
+        save "$name"
+        ;;
+    *)
+        if list | grep -q -x -F -- "$1"; then choose "$1"; echo "$me: $1"
+        else echo "$me: unknown '$1' (try: $me list)" >&2; exit 1
+        fi
+        ;;
+esac

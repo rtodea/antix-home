@@ -1,0 +1,12 @@
+JetBrainsMono Nerd Font Mono
+IosevkaTerm Nerd Font Mono
+ZedMono Nerd Font Mono
+Agave Nerd Font Mono
+Inconsolata Nerd Font Mono
+VictorMono Nerd Font Mono
+FantasqueSansM Nerd Font Mono
+Terminess Nerd Font Mono
+FiraCode Nerd Font Mono
+IBM Plex Mono
+Ubuntu Mono
+DejaVu Sans Mono
