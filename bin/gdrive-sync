@@ -1,0 +1,9 @@
+#!/bin/bash
+# Mirror Google Drive (read-only token) to ~/gdrive. Files deleted/changed in Drive are kept in ~/gdrive-deleted/<date>.
+exec 9>/tmp/gdrive-sync.lock; flock -n 9 || { echo "already running"; exit 0; }
+echo "=== $(date "+%F %T") START"
+rclone sync gdrive: ~/gdrive --filter-from ~/.config/rclone/gdrive-filter.txt --backup-dir ~/gdrive-deleted/$(date +%F) \
+  --drive-export-formats docx,xlsx,pptx,svg --drive-skip-gdocs=false \
+  --transfers 4 --checkers 8 --retries 5 --low-level-retries 10 \
+  --stats 5m --stats-one-line -v 2>&1 | grep --line-buffered -vE "Copied \((Rcat, )?new\)|Updated modification time"
+echo "=== $(date "+%F %T") END rc=${PIPESTATUS[0]}"

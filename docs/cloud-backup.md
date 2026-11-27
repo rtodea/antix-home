@@ -1,0 +1,102 @@
+# Cloud backup and data on this laptop
+
+This laptop is the local copy of the cloud: Google Drive, Google Photos, LinkedIn,
+and the older archives on the 4 TB disk. This file records what is here, where it
+lives, and what keeps it up to date.
+
+Updated: 2026-11-27.
+
+> This repository has a public remote. Keep tokens, passwords, OAuth client IDs,
+> account addresses and private file names out of this file.
+
+## At a glance
+
+| What | Where | Size | Kept current by |
+|---|---|---|---|
+| Google Drive mirror | `~/gdrive` (ext4) | ~52 GB, ~21k files | cron 03:17, `bin/gdrive-sync` |
+| Drive files deleted/changed upstream | `~/gdrive-deleted/<date>/` | grows | same script (`--backup-dir`) |
+| Google Photos Takeout (raw zips) | `/media/Arxv/takeout/<export-date>/` | ~264 GB (2026-11-26) | `bin/takeout-pull`, run by hand |
+| Immich (photo server) | `~/immich-app/library`, `~/immich-app/postgres` | empty until import | Docker, see below |
+| Older photo imports | `/media/Arxv/photos/` | ~17 GB | one-off |
+| LinkedIn data export | `/media/Arxv/bkps/linkedin/` | <1 MB | by hand |
+| 2021 Google Takeout (Drive/Mail/Keep/...) | `/media/Arxv/bkps/esoh-google/` | 6.4 GB | frozen |
+| Windows backup, VMs, old repos, recordings | `/media/Arxv/{_bkps,_migrated,vm,recordings,...}` | ~2.4 TB | frozen |
+
+Disks are described in [storage.md](storage.md).
+
+## Google Drive mirror
+
+- `bin/gdrive-sync` runs `rclone sync gdrive: ~/gdrive`. The `gdrive:` remote uses a
+  **read-only** Drive token, so nothing here can change the cloud copy.
+- Deleted or changed files are not lost: rclone moves the old copy to
+  `~/gdrive-deleted/<date>/`.
+- Google Docs/Sheets/Slides are exported as docx/xlsx/pptx (drawings as svg).
+- Cron (`crontab -l`): `17 3 * * *`, log at `~/gdrive-sync.log`. A `flock` stops two runs
+  from overlapping.
+- The filter file `~/.config/rclone/gdrive-filter.txt` (not tracked) excludes:
+  - a few files Google flags as malware (403 `cannotDownloadAbusiveFile`). Without
+    the exclusion every run ends in an error, and rclone then skips deletions.
+  - `/Takeout/**`: the Takeout zips are too big for the ext4 mirror and go to Arxv instead.
+- The first full run took 4.5 h over a phone hotspot (2026-11-25).
+
+## Google Photos: Takeout → Arxv → Immich
+
+The Photos API can no longer read an existing library (since March 2025), so a
+scheduled **Google Takeout** is the only complete export.
+
+- Schedule: every 2 months for one year, from 2026-11-26. Delivered as 10 GB zips into
+  Drive `Takeout/`. After the first export, only new and changed items are included.
+  **Renew the schedule in November 2027.**
+- `bin/takeout-pull` copies `gdrive:Takeout` to `/media/Arxv/takeout/<export-date>/`.
+  rclone checks each file's MD5 against Drive. It is resumable: run it again after an
+  interruption and finished zips are skipped.
+- First export: 26 zips, ~264 GB. Pull started 2026-11-27 at ~3 MiB/s (~25 h).
+- Next steps after a pull:
+  1. import into Immich with `immich-go` (reads the Takeout JSON sidecars for dates);
+  2. check counts in Immich;
+  3. delete the zips from Drive to free quota.
+- `du` on the NTFS disk lags during a pull, because rclone preallocates `.partial`
+  files. Watch `~/takeout-pull.log` or `/sys/class/net/wlan0/statistics/rx_bytes` instead.
+
+## Immich
+
+Self-hosted photo library (Google Photos replacement), in `~/immich-app/`.
+
+- Official `docker-compose.yml` + `hwaccel.ml.yml` + `hwaccel.transcoding.yml`
+  (tracked here). `.env` holds the DB password and is **not** tracked.
+- Web UI on port 2283 (tailnet only).
+- `/media/Arxv/photos` is mounted read-only into the server at `/mnt/arxv-photos`, ready
+  to add as an External Library.
+- **GPU:** the machine-learning container uses the `-cuda` image. Smart search (CLIP) and
+  face recognition run on the Quadro RTX 4000. The server is set up for NVENC video
+  transcoding; select NVENC in Administration → Settings → Video Transcoding.
+  - Needs `nvidia-container-toolkit` (NVIDIA apt repo) plus
+    `nvidia-ctk runtime configure --runtime=docker`.
+  - Measured 2026-11-26: ~0.3 s per photo on GPU vs ~0.9 s on the single CPU core.
+    Model load took seconds on GPU vs 153 s on CPU.
+- Docker is a **runit** service: `/etc/sv/docker/run` (`exec /usr/bin/dockerd`), linked
+  into `/etc/runit/runsvdir/default/`. Use `sudo sv status|restart docker`. The
+  `cron` service had to be enabled the same way.
+
+## LinkedIn
+
+- Full data export (46 CSVs: connections, messages, posts, comments, reactions, jobs, ads
+  data) from 2026-11-26 is at `/media/Arxv/bkps/linkedin/`.
+- To refresh: Settings → Data privacy → Download my data. The archive arrives in two
+  emails within ~24 h, and the download link is valid for 72 h.
+
+## Network gotchas (they affect long downloads)
+
+- The laptop is usually online through a phone or watch hotspot. Check the hotspot is
+  unmetered before pulling hundreds of GB.
+- connman: a USB 4G stick in "ethernet" mode beats wifi in routing. Its autoconnect
+  is off (`connmanctl config <service> --autoconnect off`).
+- After switching networks, restart rclone: its old connections hang at 0 B/s.
+
+## Still to do
+
+- [ ] Finish the Takeout pull, import into Immich, then delete the zips from Drive.
+- [ ] Enable NVENC in Immich; add `/mnt/arxv-photos` as an External Library.
+- [ ] A second copy of Arxv: it is a single QLC disk with no redundancy.
+- [ ] An alert if `~/gdrive-sync.log` has had no successful run in 3 days.
+- [ ] Gmail (Takeout mbox), Dropbox and OneDrive are not backed up yet.

@@ -28,6 +28,10 @@ This is not a software/kernel configuration — there is no `nosmt` or `maxcpus=
 - Check BIOS settings for "Active Processor Cores" or similar
 - If BIOS shows all cores enabled, this likely indicates a hardware defect (CPU or mainboard)
 
+Still the case after a reboot on 2026-11-27 (`nproc` = 1, dmesg: "smpboot: Allowing 1 CPUs").
+Workloads that would be CPU-bound go to the GPU where possible: see Immich in
+[cloud-backup.md](cloud-backup.md).
+
 ## GPU: NVIDIA Quadro RTX 4000 Appears Idle
 
 The system uses **Intel UHD 630** for all rendering (confirmed via `glxinfo`). The NVIDIA GPU is powered on but doing essentially nothing:
@@ -158,7 +162,7 @@ DHH (David Heinemeier Hansson) created [Omarchy](https://world.hey.com/dhh/omarc
 
 ## Docker services on boot
 
-Docker starts at boot (`/etc/rc*.d/S01docker`). The main persistent container here is the
+Docker starts at boot as a **runit** service (`/etc/sv/docker`, linked into `/etc/runit/runsvdir/default/`, added 2026-11-26 because the `/etc/rc*.d/S01docker` script was not starting it). Immich runs here too, see [cloud-backup.md](cloud-backup.md). The main persistent container here is the
 **Zeam mirror Postgres** (`zeam-mirror-postgres`), which auto-starts and holds a warm 4 GB. See
 [zeam-mirror-postgres.md](zeam-mirror-postgres.md) for what it is, the 2026-07-24 reboot gotcha
 (tailnet-IP port bind raced boot order — now bound to `0.0.0.0`), and **how to stop it from

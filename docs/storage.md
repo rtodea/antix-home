@@ -38,3 +38,5 @@ Total raw storage: **~5.5 TB** across 3 drives (2x NVMe + 1x SATA SSD).
 
 - **RAM:** 64 GB DDR4 (62 Gi usable)
 - **Swap:** 64 GB swapfile on root drive (currently unused)
+
+What lives on these disks (cloud mirror, Takeout, Immich, archives): see [cloud-backup.md](cloud-backup.md).

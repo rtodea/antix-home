@@ -92,6 +92,15 @@
 /.local/share/applications/*
 !/.local/share/applications/google-chrome.desktop
 
+# --- Immich ------------------------------------------------------------------
+# Compose files only. ./library and ./postgres are hundreds of GB of photos and
+# the database; .env holds the DB password (also caught by the safety net).
+!/immich-app/
+/immich-app/*
+!/immich-app/docker-compose.yml
+!/immich-app/hwaccel.ml.yml
+!/immich-app/hwaccel.transcoding.yml
+
 # --- Display layout ---------------------------------------------------------
 # ~/.screenlayout/default.sh sets the panel resolution and is run at every
 # session start by autoscale-antix. Losing it means losing the readable
