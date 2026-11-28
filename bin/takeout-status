@@ -1,0 +1,16 @@
+#!/bin/bash
+# Per-file progress of bin/takeout-pull: finished zips, and how far each .partial is.
+# Real bytes come from du (rclone preallocates .partial files, so ls -l overstates them).
+# Expected sizes are cached in ~/.cache/takeout-sizes.txt (rclone lsl gdrive:Takeout).
+DEST=/media/Arxv/takeout/2026-11-26
+SIZES=~/.cache/takeout-sizes.txt
+echo "done: $(ls "$DEST" | grep -c "\.zip$") / $(wc -l < "$SIZES") zips"
+pgrep -f "[b]in/takeout-pull" >/dev/null && echo "pull: running" || echo "pull: stopped"
+for p in "$DEST"/*.partial; do
+  [ -e "$p" ] || continue
+  name=$(basename "$p" | sed "s/\.[0-9a-f]*\.partial$//")
+  have=$(du -B1 "$p" | cut -f1)
+  want=$(awk -v n="$name" "\$NF==n{print \$1}" "$SIZES")
+  left=$(( (want-have)/1048576 ))
+  echo "$name: $((100*have/want))%  ($((have/1073741824)) / $((want/1073741824)) GiB, ~${left} MiB left)"
+done

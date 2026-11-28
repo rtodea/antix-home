@@ -1,0 +1,18 @@
+#!/bin/bash
+# Restart bin/takeout-pull when it stalls (rclone hangs at 0 B/s after a network drop),
+# and exit once a pull run ends with rc=0.
+LOG=~/takeout-pull.log
+while true; do
+  sleep 600
+  if grep "=== .* END" "$LOG" | tail -1 | grep -q "rc=0"; then echo "$(date "+%F %T") watchdog: pull finished"; exit 0; fi
+  # the last two stats lines are 10 min apart; the same transferred amount means no progress
+  last2=$(grep -E "GiB / .*ETA" "$LOG" | tail -2 | awk "{print \$5}" | uniq | wc -l)
+  running=$(pgrep -f "[b]in/takeout-pull" | head -1)
+  if [ -z "$running" ] || [ "$last2" = 1 ]; then
+    echo "$(date "+%F %T") watchdog: restarting (running=${running:-no})"
+    [ -n "$running" ] && kill $running $(pgrep -x rclone)
+    sleep 5; rm -f /media/Arxv/takeout/2026-11-26/*.partial
+    nohup ~/bin/takeout-pull >> "$LOG" 2>&1 < /dev/null &
+    sleep 1200
+  fi
+done
