@@ -1,18 +1,47 @@
 #!/bin/bash
-# Restart bin/takeout-pull when it stalls (rclone hangs at 0 B/s after a network drop),
-# and exit once a pull run ends with rc=0.
+# Keeps bin/takeout-pull going, but only on the unlimited watch hotspot.
+#  - on the watch wifi: start the pull if it isn't running; restart it if it stalls
+#    (rclone hangs at 0 B/s after a network drop);
+#  - on any other link (Mac-US, 4G stick: metered): stop the pull and wait;
+#  - once every zip is on disk: write the done marker and exit.
+# Started at boot from crontab (@reboot). Safe to start twice (flock).
+exec 8>/tmp/takeout-watchdog.lock; flock -n 8 || { echo "watchdog already running"; exit 0; }
 LOG=~/takeout-pull.log
+DEST=/media/Arxv/takeout/2026-11-26
+SIZES=~/.cache/takeout-sizes.txt
+DONE=~/.cache/takeout-2026-11-26.done
+WATCH="Robert's Smart Watch"
+log() { echo "$(date "+%F %T") watchdog: $*"; }
+pull_pids() { pgrep -f "[b]in/takeout-pull$"; pgrep -f "[r]clone copy gdrive:Takeout"; }
+on_watch() { connmanctl services 2>/dev/null | grep -qE "^\*A?[OR] +$WATCH "; }
+all_done() { [ "$(ls "$DEST" | grep -c "\.zip$")" -ge "$(wc -l < "$SIZES")" ]; }
+started=0; last_amount=""
+log "start"
 while true; do
-  sleep 600
-  if grep "=== .* END rc=" "$LOG" | tail -1 | grep -q "rc=0" && ! pgrep -f "[b]in/takeout-pull$" >/dev/null; then echo "$(date "+%F %T") watchdog: pull finished"; exit 0; fi
-  # the last two stats lines are 10 min apart; the same transferred amount means no progress
-  last2=$(grep -E "GiB / .*ETA" "$LOG" | tail -2 | awk "{print \$5}" | uniq | wc -l)
-  running=$(pgrep -f "[b]in/takeout-pull" | head -1)
-  if [ -z "$running" ] || [ "$last2" = 1 ]; then
-    echo "$(date "+%F %T") watchdog: restarting (running=${running:-no})"
-    [ -n "$running" ] && kill $running $(pgrep -x rclone)
-    sleep 5; rm -f /media/Arxv/takeout/2026-11-26/*.partial
-    nohup ~/bin/takeout-pull >> "$LOG" 2>&1 < /dev/null &
-    sleep 1200
+  [ -e "$DONE" ] && { log "done marker present, exiting"; exit 0; }
+  running=$(pull_pids | head -1)
+  if [ -z "$running" ] && all_done; then touch "$DONE"; log "all $(wc -l < "$SIZES") zips present, finished"; exit 0; fi
+  if ! on_watch; then
+    if [ -n "$running" ]; then log "not on the watch wifi, stopping the pull"; kill $(pull_pids); started=0; fi
+    sleep 60; continue
   fi
+  if [ -z "$running" ]; then
+    log "on the watch wifi, starting the pull"
+    rm -f "$DEST"/*.partial
+    setsid nohup ~/bin/takeout-pull >> "$LOG" 2>&1 < /dev/null &
+    started=$(date +%s); last_amount=""; sleep 60; continue
+  fi
+  # stall check: rclone prints stats every 10 min; give a fresh run 20 min first
+  now=$(date +%s)
+  [ "$started" = 0 ] && started=$now
+  if [ $((now - started)) -ge 1200 ]; then
+    amount=$(grep -E "GiB / .*ETA" "$LOG" | tail -1 | awk "{print \$5}")
+    if [ -n "$last_amount" ] && [ "$amount" = "$last_amount" ]; then
+      log "no progress in 10 min ($amount GiB), restarting the pull"
+      kill $(pull_pids); sleep 5; started=0; last_amount=""; continue
+    fi
+    last_amount=$amount
+    sleep 600; continue
+  fi
+  sleep 60
 done
