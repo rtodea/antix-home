@@ -1,0 +1,11 @@
+#!/bin/bash
+# Like takeout-pull, but stops before going over a traffic cap (for the metered 4G stick).
+# Usage: takeout-pull-capped 45G. --cutoff-mode cautious never starts a file that would cross the cap.
+CAP=${1:?usage: takeout-pull-capped <cap, e.g. 45G>}
+exec 9>/tmp/takeout-pull.lock; flock -n 9 || { echo "already running"; exit 0; }
+DEST=/media/Arxv/takeout/2026-11-26
+echo "=== $(date "+%F %T") START capped at $CAP"
+rclone copy gdrive:Takeout "$DEST" --max-transfer "$CAP" --cutoff-mode cautious \
+  --transfers 3 --multi-thread-streams 4 --retries 3 --low-level-retries 20 \
+  --stats 10m --stats-one-line -v 2>&1
+echo "=== $(date "+%F %T") END capped rc=$?"

@@ -4,7 +4,7 @@
 LOG=~/takeout-pull.log
 while true; do
   sleep 600
-  if grep "=== .* END" "$LOG" | tail -1 | grep -q "rc=0"; then echo "$(date "+%F %T") watchdog: pull finished"; exit 0; fi
+  if grep "=== .* END rc=" "$LOG" | tail -1 | grep -q "rc=0" && ! pgrep -f "[b]in/takeout-pull$" >/dev/null; then echo "$(date "+%F %T") watchdog: pull finished"; exit 0; fi
   # the last two stats lines are 10 min apart; the same transferred amount means no progress
   last2=$(grep -E "GiB / .*ETA" "$LOG" | tail -2 | awk "{print \$5}" | uniq | wc -l)
   running=$(pgrep -f "[b]in/takeout-pull" | head -1)
