@@ -7,7 +7,7 @@
 #    reconnect to the watch every minute; a hung rclone is caught by the stall check;
 #  - once every zip is on disk: write the done marker and exit.
 # Started at boot from crontab (@reboot). Safe to start twice (flock).
-exec 8>/tmp/takeout-watchdog.lock; flock -n 8 || { echo "watchdog already running"; exit 0; }
+exec 8>/tmp/takeout-watchdog.v2.lock; flock -n 8 || { echo "watchdog already running"; exit 0; }
 LOG=~/takeout-pull.log
 DEST=/media/Arxv/takeout/2026-11-26
 SIZES=~/.cache/takeout-sizes.txt
