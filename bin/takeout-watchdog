@@ -3,6 +3,8 @@
 #  - on the watch wifi: start the pull if it isn't running; restart it if it stalls
 #    (rclone hangs at 0 B/s after a network drop);
 #  - on any other link (Mac-US, 4G stick: metered): stop the pull and wait;
+#  - offline: leave the pull alone (rclone retries short drops) and ask connman to
+#    reconnect to the watch every minute; a hung rclone is caught by the stall check;
 #  - once every zip is on disk: write the done marker and exit.
 # Started at boot from crontab (@reboot). Safe to start twice (flock).
 exec 8>/tmp/takeout-watchdog.lock; flock -n 8 || { echo "watchdog already running"; exit 0; }
@@ -13,22 +15,31 @@ DONE=~/.cache/takeout-2026-11-26.done
 WATCH="Robert's Smart Watch"
 log() { echo "$(date "+%F %T") watchdog: $*"; }
 pull_pids() { pgrep -f "[b]in/takeout-pull$"; pgrep -f "[r]clone copy gdrive:Takeout"; }
+WATCH_SVC=wifi_04ed33a50f3c_526f62657274277320536d617274205761746368_managed_psk
 on_watch() { connmanctl services 2>/dev/null | grep -qE "^\*A?[OR] +$WATCH "; }
+# a metered link (Mac-US, 4G stick) is up
+on_other() { connmanctl services 2>/dev/null | grep -E "^\*A?[OR] " | grep -vq "$WATCH "; }
 all_done() { [ "$(ls "$DEST" | grep -c "\.zip$")" -ge "$(wc -l < "$SIZES")" ]; }
-started=0; last_amount=""
+started=0; last_amount=""; offline_since=""
 log "start"
 while true; do
   [ -e "$DONE" ] && { log "done marker present, exiting"; exit 0; }
   running=$(pull_pids | head -1)
   if [ -z "$running" ] && all_done; then touch "$DONE"; log "all $(wc -l < "$SIZES") zips present, finished"; exit 0; fi
-  if ! on_watch; then
-    if [ -n "$running" ]; then log "not on the watch wifi, stopping the pull"; kill $(pull_pids); started=0; fi
+  if on_other; then
+    if [ -n "$running" ]; then log "on a metered link, stopping the pull"; kill $(pull_pids); started=0; fi
     sleep 60; continue
   fi
+  if ! on_watch; then
+    [ -z "$offline_since" ] && { offline_since=$(date +%s); log "offline, trying to reconnect to the watch wifi"; }
+    connmanctl scan wifi >/dev/null 2>&1; connmanctl connect "$WATCH_SVC" >/dev/null 2>&1
+    sleep 60; continue
+  fi
+  [ -n "$offline_since" ] && { log "back on the watch wifi after $(( ($(date +%s)-offline_since)/60 )) min"; offline_since=""; }
   if [ -z "$running" ]; then
     log "on the watch wifi, starting the pull"
     rm -f "$DEST"/*.partial
-    setsid nohup ~/bin/takeout-pull >> "$LOG" 2>&1 < /dev/null &
+    setsid nohup ~/bin/takeout-pull >> "$LOG" 2>&1 < /dev/null 8>&- &
     started=$(date +%s); last_amount=""; sleep 60; continue
   fi
   # stall check: rclone prints stats every 10 min; give a fresh run 20 min first
