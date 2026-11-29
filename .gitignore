@@ -43,6 +43,7 @@
 !/.config/i3/
 !/.config/i3status/
 !/.config/caddy/
+/.config/caddy/autosave.json
 !/.config/fontconfig/
 
 # VS Code and Cursor: the user settings file only, never the rest of those
