@@ -64,12 +64,13 @@ Self-hosted photo library (Google Photos replacement), in `~/immich-app/`.
 
 - Official `docker-compose.yml` + `hwaccel.ml.yml` + `hwaccel.transcoding.yml`
   (tracked here). `.env` holds the DB password and is **not** tracked.
-- Web UI on port 2283 (tailnet only).
+- Web UI: **https://photos.internal.tadeo.ro** (tailnet only; see below). Port 2283 still
+  answers on every interface for local use.
 - `/media/Arxv/photos` is mounted read-only into the server at `/mnt/arxv-photos`, ready
   to add as an External Library.
 - **GPU:** the machine-learning container uses the `-cuda` image. Smart search (CLIP) and
   face recognition run on the Quadro RTX 4000. The server is set up for NVENC video
-  transcoding; select NVENC in Administration → Settings → Video Transcoding.
+  transcoding; NVENC (+ hardware decode) is selected since 2026-11-29.
   - Needs `nvidia-container-toolkit` (NVIDIA apt repo) plus
     `nvidia-ctk runtime configure --runtime=docker`.
   - Measured 2026-11-26: ~0.3 s per photo on GPU vs ~0.9 s on the single CPU core.
@@ -77,6 +78,23 @@ Self-hosted photo library (Google Photos replacement), in `~/immich-app/`.
 - Docker is a **runit** service: `/etc/sv/docker/run` (`exec /usr/bin/dockerd`), linked
   into `/etc/runit/runsvdir/default/`. Use `sudo sv status|restart docker`. The
   `cron` service had to be enabled the same way.
+
+### HTTPS on photos.internal.tadeo.ro (since 2026-11-29)
+
+- DNS: `photos.internal.tadeo.ro` A → this laptop's tailnet IP, **grey cloud** (not
+  proxied). From outside the tailnet the name resolves to an unroutable 100.64/10 address.
+- Caddy 2.11 (official build with the `caddy-dns/cloudflare` module) in
+  `/usr/local/bin/caddy` (`setcap cap_net_bind_service`), runit service `/etc/sv/caddy`,
+  runs as robert, logs in `/var/log/caddy/current`. Config: `~/.config/caddy/Caddyfile`
+  (tracked). It binds **only** to the tailnet IP (80 redirects, 443 proxies to
+  `127.0.0.1:2283`). The run script waits for `tailscale0` to have its address.
+- Let's Encrypt cert via **DNS-01** (Cloudflare), so the laptop never has to be reachable
+  from the internet. Caddy renews it by itself. Certs live in `~/.local/share/caddy`.
+- The Cloudflare token (Zone DNS edit, `tadeo.ro` only) is in
+  `~/.config/cloudflare-dns.token` (chmod 600, **not tracked**).
+- Immich's external domain (used for share links) is set to this URL.
+- This deliberately does **not** go through the tadeo k3s box: traffic stays
+  peer-to-peer on the tailnet instead of hairpinning through Hetzner.
 
 ## LinkedIn
 

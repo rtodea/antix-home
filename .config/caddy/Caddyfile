@@ -1,0 +1,14 @@
+# Tailnet-only HTTPS for Immich. DNS: photos.internal.tadeo.ro -> 100.70.130.87 (grey cloud).
+# Cert via Let's Encrypt DNS-01 (Cloudflare), so p73 never needs to be reachable from the internet.
+{
+	admin localhost:2019
+}
+
+photos.internal.tadeo.ro {
+	bind 100.70.130.87
+	tls {
+		dns cloudflare {env.CF_API_TOKEN}
+		resolvers 1.1.1.1
+	}
+	reverse_proxy 127.0.0.1:2283
+}
