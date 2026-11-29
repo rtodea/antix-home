@@ -64,8 +64,8 @@ Self-hosted photo library (Google Photos replacement), in `~/immich-app/`.
 
 - Official `docker-compose.yml` + `hwaccel.ml.yml` + `hwaccel.transcoding.yml`
   (tracked here). `.env` holds the DB password and is **not** tracked.
-- Web UI: **https://photos.internal.tadeo.ro** (tailnet only; see below). Port 2283 still
-  answers on every interface for local use.
+- Web UI: **https://photos.internal.tadeo.ro** (tailnet only; see below). Since 2026-11-29 port 2283 is
+  published on 127.0.0.1 only, so HTTPS through Caddy is the only way in.
 - `/media/Arxv/photos` is mounted read-only into the server at `/mnt/arxv-photos`, ready
   to add as an External Library.
 - **GPU:** the machine-learning container uses the `-cuda` image. Smart search (CLIP) and
@@ -79,7 +79,7 @@ Self-hosted photo library (Google Photos replacement), in `~/immich-app/`.
   into `/etc/runit/runsvdir/default/`. Use `sudo sv status|restart docker`. The
   `cron` service had to be enabled the same way.
 
-- **2026-11-29:** import finished, 155,859 uploaded, 0 errors. The Drive `Takeout/` folder was then moved to the Drive trash (auto-emptied after 30 days). Thumbnails are made on the CPU (libvips, no GPU path in Immich), so with 1 core they take 1–2 days.
+- **2026-11-29:** import finished, 155,859 uploaded, 0 errors. The Drive `Takeout/` folder was then moved to the Drive trash (auto-emptied after 30 days). Thumbnails are made on the CPU (libvips, no GPU path in Immich), so with 1 core they take 2+ days (measured ~0.4/s while metadata extraction shares the CPU). immich-go left ~3.6 metadata jobs per asset (542k for 149k assets); emptying the queue and re-running "missing" cut it to one per asset (~10 assets/s). The BIOS all-cores option is not usable: with every core enabled the board does not power on (hardware power fault).
 
 ### HTTPS on photos.internal.tadeo.ro (since 2026-11-29)
 

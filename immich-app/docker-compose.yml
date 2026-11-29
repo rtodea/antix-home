@@ -24,7 +24,7 @@ services:
     env_file:
       - .env
     ports:
-      - '2283:2283'
+      - '127.0.0.1:2283:2283'  # local only; tailnet access via Caddy (photos.internal.tadeo.ro)
     depends_on:
       - redis
       - database
