@@ -79,6 +79,8 @@ Self-hosted photo library (Google Photos replacement), in `~/immich-app/`.
   into `/etc/runit/runsvdir/default/`. Use `sudo sv status|restart docker`. The
   `cron` service had to be enabled the same way.
 
+- **2026-11-29:** import finished, 155,859 uploaded, 0 errors. The Drive `Takeout/` folder was then moved to the Drive trash (auto-emptied after 30 days). Thumbnails are made on the CPU (libvips, no GPU path in Immich), so with 1 core they take 1–2 days.
+
 ### HTTPS on photos.internal.tadeo.ro (since 2026-11-29)
 
 - DNS: `photos.internal.tadeo.ro` A → this laptop's tailnet IP, **grey cloud** (not
