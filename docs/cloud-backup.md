@@ -50,7 +50,7 @@ scheduled **Google Takeout** is the only complete export.
 - `bin/takeout-pull` copies `gdrive:Takeout` to `/media/Arxv/takeout/<export-date>/`.
   rclone checks each file's MD5 against Drive. It is resumable: run it again after an
   interruption and finished zips are skipped.
-- First export: 26 zips, ~264 GB. Pull started 2026-11-27 at ~3 MiB/s (~25 h).
+- First export: 26 zips, 246 GiB. Downloaded 2026-11-27 to 2026-11-29, sizes and MD5 verified. `bin/takeout-watchdog` runs the pull only on the unlimited watch hotspot, reconnects after drops, restarts stalls and starts at boot. `bin/takeout-pull-capped <cap>` is for deliberate runs over a metered link. `bin/takeout-status` shows per-file progress.
 - Next steps after a pull:
   1. import into Immich with `immich-go` (reads the Takeout JSON sidecars for dates);
   2. check counts in Immich;
