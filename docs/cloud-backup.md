@@ -81,6 +81,14 @@ Self-hosted photo library (Google Photos replacement), in `~/immich-app/`.
 
 - **2026-11-29:** import finished, 155,859 uploaded, 0 errors. The Drive `Takeout/` folder was then moved to the Drive trash (auto-emptied after 30 days). Thumbnails are made on the CPU (libvips, no GPU path in Immich), so with 1 core they take 2+ days (measured ~0.4/s while metadata extraction shares the CPU). immich-go left ~3.6 metadata jobs per asset (542k for 149k assets); emptying the queue and re-running "missing" cut it to one per asset (~10 assets/s). The BIOS all-cores option is not usable: with every core enabled the board does not power on (hardware power fault).
 
+- **2026-11-29 to 12-01: thumbnails offloaded to a second machine.** With 1 core, p73 makes ~25 thumbnails/min, so all of them would have taken days. A Windows laptop on the same wifi ran a microservices-only Immich worker (Docker Desktop, `IMMICH_WORKERS_INCLUDE=microservices`). It read the library over NFS from p73 and used p73 for Postgres, Redis and ML. p73 ran with `immich-app/worker-offload.yml` (API only, DB/Redis/ML published on the wifi IP) and exported the library with `/etc/exports.d/`. The stick's wifi was the limit (~1.1-1.3 MB/s, ~70 thumbnails/min, worker CPU ~20%), so it took ~1.5 days. Things learned:
+  - **Thunderbolt/USB4 networking (`thunderbolt_net`) froze p73 twice under NFS load** on kernel 6.1. It is blacklisted (`/etc/modprobe.d/no-thunderbolt-net.conf`). A plain Ethernet link (e1000e) would be the safe fast option. Since then the kernel log is kept across reboots in `/var/log/kmsg/` (runit service `kmsg-persist`).
+  - Immich's "missing" thumbnail job only picks up assets whose **metadata is already extracted**. Run metadata first, then thumbnails "missing", then check in Postgres that no asset lacks a `thumbnail` row in `asset_file`.
+  - The BullMQ queues live in Redis, which keeps no data on disk. Any Redis or p73 restart drops the queue and the paused flags. After a restart, pause again and re-run "missing".
+  - Windows Modern Standby sleeps the whole machine when the screen turns off, even with sleep set to never. The worker needs the display timeout off as well. With an NFS `hard` mount, a dropped wifi makes the worker hang instead of fail, so a watchdog that recreates the container when the queue stops moving helps.
+  - After a boot, the containers can start before wlan0 has its IP. Binding to the wifi IP then fails and the server cannot resolve `database`. Fix: `docker compose ... up -d --force-recreate`.
+  - Done 2026-12-01: every asset has a thumbnail except 85 mp4s and 1 jpg (those were left for p73). Face detection and smart search then run on the GPU (CUDA ML) at ~375 and ~545 assets/min.
+
 ### HTTPS on photos.internal.tadeo.ro (since 2026-11-29)
 
 - DNS: `photos.internal.tadeo.ro` A → this laptop's tailnet IP, **grey cloud** (not
@@ -115,7 +123,7 @@ Self-hosted photo library (Google Photos replacement), in `~/immich-app/`.
 
 ## Still to do
 
-- [ ] Finish the Takeout pull, import into Immich, then delete the zips from Drive.
+- [x] Finish the Takeout pull, import into Immich, then delete the zips from Drive.
 - [ ] Enable NVENC in Immich; add `/mnt/arxv-photos` as an External Library.
 - [ ] A second copy of Arxv: it is a single QLC disk with no redundancy.
 - [ ] An alert if `~/gdrive-sync.log` has had no successful run in 3 days.

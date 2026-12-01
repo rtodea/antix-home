@@ -1,0 +1,13 @@
+# TEMPORARY (2026-11-29): offload background jobs to yoga-pro-9.
+# p73 serves only the API; DB, Redis and ML are published on the stick-LAN IP (192.168.100.87) only.
+# Undo: docker compose up -d  (without this file), then stop the worker on the Yoga.
+services:
+  immich-server:
+    environment:
+      IMMICH_WORKERS_INCLUDE: api
+  database:
+    ports: ["192.168.100.87:5432:5432"]
+  redis:
+    ports: ["192.168.100.87:6379:6379"]
+  immich-machine-learning:
+    ports: ["192.168.100.87:3003:3003"]

@@ -126,3 +126,4 @@
 *_ed25519
 id_*
 credentials
+!/immich-app/worker-offload.yml
