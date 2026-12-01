@@ -6,12 +6,16 @@
 #  - offline: leave the pull alone (rclone retries short drops) and ask connman to
 #    reconnect to the watch every minute; a hung rclone is caught by the stall check;
 #  - once every zip is on disk: write the done marker and exit.
-# Started at boot from crontab (@reboot). Safe to start twice (flock).
+# Usage: TAKEOUT_DATE=YYYY-MM-DD takeout-watchdog. Started by bin/backup-catchup at boot. Safe to start twice (flock).
 exec 8>/tmp/takeout-watchdog.v2.lock; flock -n 8 || { echo "watchdog already running"; exit 0; }
 LOG=~/takeout-pull.log
-DEST=/media/Arxv/takeout/2026-11-26
-SIZES=~/.cache/takeout-sizes.txt
-DONE=~/.cache/takeout-2026-11-26.done
+D=${TAKEOUT_DATE:-$(ls /media/Arxv/takeout | sort | tail -1)}
+export TAKEOUT_DATE=$D
+DEST=/media/Arxv/takeout/$D
+SIZES=~/.cache/takeout-sizes-$D.txt
+DONE=~/.cache/takeout-$D.done
+mkdir -p "$DEST"
+[ -s "$SIZES" ] || rclone lsl gdrive:Takeout --include "takeout-${D//-/}T*.zip" > "$SIZES"
 WATCH="Robert's Smart Watch"
 log() { echo "$(date "+%F %T") watchdog: $*"; }
 pull_pids() { pgrep -f "[b]in/takeout-pull$"; pgrep -f "[r]clone copy gdrive:Takeout"; }

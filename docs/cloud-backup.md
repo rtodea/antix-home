@@ -15,8 +15,8 @@ Updated: 2026-11-27.
 |---|---|---|---|
 | Google Drive mirror | `~/gdrive` (ext4) | ~52 GB, ~21k files | cron 03:17, `bin/gdrive-sync` |
 | Drive files deleted/changed upstream | `~/gdrive-deleted/<date>/` | grows | same script (`--backup-dir`) |
-| Google Photos Takeout (raw zips) | `/media/Arxv/takeout/<export-date>/` | ~264 GB (2026-11-26) | `bin/takeout-pull`, run by hand |
-| Immich (photo server) | `~/immich-app/library`, `~/immich-app/postgres` | empty until import | Docker, see below |
+| Google Photos Takeout (raw zips) | `/media/Arxv/takeout/<export-date>/` | ~264 GB (2026-11-26) | `bin/backup-catchup` at boot |
+| Immich (photo server) | `~/immich-app/library`, `~/immich-app/postgres` | 155,859 assets (2026-12-01) | Docker, see below |
 | Older photo imports | `/media/Arxv/photos/` | ~17 GB | one-off |
 | LinkedIn data export | `/media/Arxv/bkps/linkedin/` | <1 MB | by hand |
 | 2021 Google Takeout (Drive/Mail/Keep/...) | `/media/Arxv/bkps/esoh-google/` | 6.4 GB | frozen |
@@ -51,7 +51,13 @@ scheduled **Google Takeout** is the only complete export.
   rclone checks each file's MD5 against Drive. It is resumable: run it again after an
   interruption and finished zips are skipped.
 - First export: 26 zips, 246 GiB. Downloaded 2026-11-27 to 2026-11-29, sizes and MD5 verified. `bin/takeout-watchdog` runs the pull only on the unlimited watch hotspot, reconnects after drops, restarts stalls and starts at boot. `bin/takeout-pull-capped <cap>` is for deliberate runs over a metered link. `bin/takeout-status` shows per-file progress.
-- Next steps after a pull:
+- **At boot, `bin/backup-catchup`** (crontab `@reboot`) catches up on what was missed while the laptop was off. Log: `~/backup-catchup.log`. One-line status: `~/.cache/backup-status`.
+  - It runs `bin/gdrive-sync` if the last good run is older than 20 h. The 03:17 cron only fires when the laptop is on.
+  - If Drive `Takeout/` has zips from a new export, it pulls them with `TAKEOUT_DATE=<date> bin/takeout-watchdog`. That runs only on the watch wifi. The other takeout scripts take the same variable; the default is the newest folder on Arxv.
+  - It then imports the export into Immich with `bin/immich-import-takeout`, and marks it with `~/.cache/takeout-<date>.imported`.
+  - Trashing the zips in Drive stays manual, because the rclone token is read-only.
+- Google's scheduled Takeout can only run every 2 months. A one-off export in between would be a full one (~250 GB), not incremental, so monthly exports are not worth it. For new photos, use the Immich phone app over the tailnet.
+- Next steps after a pull (now automatic, see above):
   1. import into Immich with `immich-go` (reads the Takeout JSON sidecars for dates);
   2. check counts in Immich;
   3. delete the zips from Drive to free quota.

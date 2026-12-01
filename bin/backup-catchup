@@ -1,0 +1,40 @@
+#!/bin/bash
+# At boot (crontab @reboot): catch up on what was missed while the laptop was off.
+#  1. Drive mirror: run bin/gdrive-sync if the last good run is older than 20 h.
+#  2. Photos: if a new Takeout export is waiting in Drive Takeout/, pull it to
+#     /media/Arxv/takeout/<export-date>/ (bin/takeout-watchdog: only on the unlimited
+#     watch wifi), then import it into Immich (bin/immich-import-takeout).
+# Status line for humans: ~/.cache/backup-status. Log: ~/backup-catchup.log.
+exec 7>/tmp/backup-catchup.lock; flock -n 7 || { echo "already running"; exit 0; }
+STATUS=~/.cache/backup-status
+log() { echo "$(date "+%F %T") catchup: $*"; }
+status() { echo "$(date "+%F %T") $*" > "$STATUS"; log "$*"; }
+
+# wait up to 30 min for Drive to answer
+for i in $(seq 180); do rclone lsf gdrive: --max-depth 1 >/dev/null 2>&1 && break; sleep 10; done
+
+last=$(grep -E "^=== .* END rc=0" ~/gdrive-sync.log 2>/dev/null | tail -1 | awk '{print $2" "$3}')
+ts=$(date -d "$last" +%s 2>/dev/null || echo 0)
+age=$(( ($(date +%s) - ts) / 3600 ))
+if [ "$age" -ge 20 ]; then
+  log "last good Drive sync ${age} h ago, running it now"
+  ~/bin/gdrive-sync >> ~/gdrive-sync.log 2>&1
+else
+  log "Drive sync is fresh (${age} h ago)"
+fi
+
+zips=$(rclone lsf gdrive:Takeout --files-only 2>/dev/null | grep -E "^takeout-[0-9]{8}T.*\.zip$")
+if [ -z "$zips" ]; then status "ok: Drive synced, no new Takeout export"; exit 0; fi
+for d in $(echo "$zips" | sed -E "s/^takeout-([0-9]{4})([0-9]{2})([0-9]{2})T.*/\1-\2-\3/" | sort -u); do
+  if [ -e ~/.cache/takeout-$d.imported ]; then log "export $d already imported (zips still in Drive, can be trashed)"; continue; fi
+  status "pulling Takeout export $d (waits for the watch wifi)"
+  TAKEOUT_DATE=$d ~/bin/takeout-watchdog >> ~/takeout-pull.log 2>&1
+  [ -e ~/.cache/takeout-$d.done ] || { status "Takeout $d: pull did not finish"; continue; }
+  status "importing Takeout $d into Immich"
+  if TAKEOUT_DATE=$d ~/bin/immich-import-takeout >> ~/immich-import-$d.out 2>&1; then
+    touch ~/.cache/takeout-$d.imported
+    status "Takeout $d imported; trash its zips in Drive"
+  else
+    status "Takeout $d: immich import failed, see ~/immich-import-$d.out"
+  fi
+done

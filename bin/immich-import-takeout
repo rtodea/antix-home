@@ -5,4 +5,4 @@ K=$(tr -d "[:space:]" < ~/.config/immich-go.key)
 cd ~ && exec ~/.local/bin/immich-go upload from-google-photos \
   --server http://localhost:2283 --api-key "$K" --admin-api-key "$K" \
   --no-ui --sync-albums --manage-burst Stack --manage-heic-jpeg StackCoverJPG --include-unmatched \
-  --on-errors continue --log-file ~/immich-import.log "$@" /media/Arxv/takeout/2026-11-26/*.zip
+  --on-errors continue --log-file ~/immich-import.log "$@" /media/Arxv/takeout/${TAKEOUT_DATE:-$(ls /media/Arxv/takeout | sort | tail -1)}/*.zip
